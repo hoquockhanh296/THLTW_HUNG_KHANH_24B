@@ -7,4 +7,7 @@ Route::prefix('categories')->controller(CategoryController::class)->group(functi
     Route::get('/', 'index');                        // danh sách + phân trang
     Route::get('/slug/{slug}', 'showBySlug');        // lấy 1 theo slug
     Route::get('/{id}', 'showById')->whereNumber('id'); // lấy 1 theo id
+    Route::post('/', 'store');                       // thêm mới
+    Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id'); // cập nhật
+    Route::delete('/{id}', 'destroy')->whereNumber('id'); // xóa
 });
