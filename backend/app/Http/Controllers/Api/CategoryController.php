@@ -7,6 +7,8 @@ use App\Http\Traits\ApiResponse;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
@@ -55,6 +57,60 @@ class CategoryController extends Controller
         return $category
             ? $this->success($category, 'Lấy chi tiết danh mục thành công')
             : $this->notFound('Không tìm thấy danh mục có slug = ' . $slug);
+    }
+
+    /** POST /api/categories */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'unique:categories,slug'],
+            'description' => ['nullable', 'string'],
+        ]);
+
+        $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
+
+        $category = Category::create($validated);
+
+        return $this->success($category, 'Thêm danh mục thành công', 201);
+    }
+
+    /** PUT|PATCH /api/categories/{id} */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $category = Category::find($id);
+        if (!$category) {
+            return $this->notFound('Không tìm thấy danh mục có id = ' . $id);
+        }
+
+        $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id', Rule::notIn([$id])],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('categories', 'slug')->ignore($id)],
+            'description' => ['nullable', 'string'],
+        ]);
+
+        if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
+            $validated['slug'] = Str::slug($validated['name']);
+        }
+
+        $category->update($validated);
+
+        return $this->success($category->fresh(), 'Cập nhật danh mục thành công');
+    }
+
+    /** DELETE /api/categories/{id} */
+    public function destroy(int $id): JsonResponse
+    {
+        $category = Category::find($id);
+        if (!$category) {
+            return $this->notFound('Không tìm thấy danh mục có id = ' . $id);
+        }
+
+        $category->delete();
+
+        return $this->success(null, 'Xóa danh mục thành công');
     }
 
     private function detailQuery()
