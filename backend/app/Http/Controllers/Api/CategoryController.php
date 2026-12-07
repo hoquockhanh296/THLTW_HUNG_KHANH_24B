@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CategoryRequest;
+use App\Http\Resources\CategoryResource;
 use App\Http\Traits\ApiResponse;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
@@ -60,36 +61,26 @@ class CategoryController extends Controller
     }
 
     /** POST /api/categories */
-    public function store(Request $request): JsonResponse
+    public function store(CategoryRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', 'unique:categories,slug'],
-            'description' => ['nullable', 'string'],
-        ]);
+        $validated = $request->validated();
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
 
         $category = Category::create($validated);
 
-        return $this->success($category, 'Thêm danh mục thành công', 201);
+        return $this->success(new CategoryResource($category), 'Thêm danh mục thành công', 201);
     }
 
     /** PUT|PATCH /api/categories/{id} */
-    public function update(Request $request, int $id): JsonResponse
+    public function update(CategoryRequest $request, int $id): JsonResponse
     {
         $category = Category::find($id);
         if (!$category) {
             return $this->notFound('Không tìm thấy danh mục có id = ' . $id);
         }
 
-        $validated = $request->validate([
-            'parent_id' => ['nullable', 'integer', 'exists:categories,id', Rule::notIn([$id])],
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('categories', 'slug')->ignore($id)],
-            'description' => ['nullable', 'string'],
-        ]);
+        $validated = $request->validated();
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
@@ -97,7 +88,7 @@ class CategoryController extends Controller
 
         $category->update($validated);
 
-        return $this->success($category->fresh(), 'Cập nhật danh mục thành công');
+        return $this->success(new CategoryResource($category->fresh()), 'Cập nhật danh mục thành công');
     }
 
     /** DELETE /api/categories/{id} */
