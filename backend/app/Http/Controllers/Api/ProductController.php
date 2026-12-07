@@ -7,6 +7,8 @@ use App\Http\Traits\ApiResponse;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -89,6 +91,83 @@ class ProductController extends Controller
         return $product
             ? $this->success($product, 'Lấy chi tiết sản phẩm thành công')
             : $this->notFound('Không tìm thấy sản phẩm có slug = ' . $slug);
+    }
+
+    /** POST /api/products */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'unique:products,slug'],
+            'description' => ['nullable', 'string'],
+            'price' => ['required', 'integer', 'min:0'],
+            'sale_price' => ['nullable', 'integer', 'min:0', 'lte:price'],
+            'thumbnail' => ['nullable', 'string', 'max:255'],
+            'gender' => ['nullable', Rule::in(['nam', 'nu', 'unisex'])],
+            'is_featured' => ['nullable', 'boolean'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
+        $validated['is_featured'] = $validated['is_featured'] ?? false;
+        $validated['is_active'] = $validated['is_active'] ?? true;
+
+        $product = Product::create($validated);
+
+        return $this->success(
+            $product->load(['category:id,name,slug', 'brand:id,name,slug']),
+            'Thêm sản phẩm thành công',
+            201
+        );
+    }
+
+    /** PUT|PATCH /api/products/{id} */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $product = Product::find($id);
+        if (!$product) {
+            return $this->notFound('Không tìm thấy sản phẩm có id = ' . $id);
+        }
+
+        $validated = $request->validate([
+            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($id)],
+            'description' => ['nullable', 'string'],
+            'price' => ['sometimes', 'required', 'integer', 'min:0'],
+            'sale_price' => ['nullable', 'integer', 'min:0'],
+            'thumbnail' => ['nullable', 'string', 'max:255'],
+            'gender' => ['nullable', Rule::in(['nam', 'nu', 'unisex'])],
+            'is_featured' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
+            $validated['slug'] = Str::slug($validated['name']);
+        }
+
+        $product->update($validated);
+
+        return $this->success(
+            $product->fresh(['category:id,name,slug', 'brand:id,name,slug']),
+            'Cập nhật sản phẩm thành công'
+        );
+    }
+
+    /** DELETE /api/products/{id} */
+    public function destroy(int $id): JsonResponse
+    {
+        $product = Product::find($id);
+        if (!$product) {
+            return $this->notFound('Không tìm thấy sản phẩm có id = ' . $id);
+        }
+
+        $product->delete();
+
+        return $this->success(null, 'Xóa sản phẩm thành công');
     }
 
     private function detailQuery()
