@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
+use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Brand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Illuminate\Validation\Rule;
 class BrandController extends Controller
 {
     use ApiResponse;
+    use HandlesSoftDeletes;
 
     /**
      * GET /api/brands
@@ -66,6 +68,7 @@ class BrandController extends Controller
         ]);
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
+        $this->ensureUniqueSlug(Brand::class, $validated['slug']);
         $validated['is_active'] = $validated['is_active'] ?? true;
 
         $brand = Brand::create($validated);
@@ -91,6 +94,7 @@ class BrandController extends Controller
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
+            $this->ensureUniqueSlug(Brand::class, $validated['slug'], $id);
         }
 
         $brand->update($validated);
@@ -98,16 +102,17 @@ class BrandController extends Controller
         return $this->success($brand->fresh(), 'Cập nhật thương hiệu thành công');
     }
 
+    /** GET /api/brands/trash */
+    public function trash(Request $request): JsonResponse
+    {
+        $query = Brand::onlyTrashed()->withCount('products');
+
+        return $this->performTrashIndex($request, $query, 'thương hiệu');
+    }
+
     /** DELETE /api/brands/{id} */
     public function destroy(int $id): JsonResponse
     {
-        $brand = Brand::find($id);
-        if (!$brand) {
-            return $this->notFound('Không tìm thấy thương hiệu có id = ' . $id);
-        }
-
-        $brand->delete();
-
-        return $this->success(null, 'Xóa thương hiệu thành công');
+        return $this->performSoftDelete(Brand::class, $id, 'thương hiệu');
     }
 }

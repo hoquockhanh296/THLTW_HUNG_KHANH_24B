@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
+use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Illuminate\Validation\Rule;
 class ProductController extends Controller
 {
     use ApiResponse;
+    use HandlesSoftDeletes;
 
     /**
      * GET /api/products
@@ -97,8 +99,8 @@ class ProductController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
+            'brand_id' => ['nullable', 'integer', Rule::exists('brands', 'id')->whereNull('deleted_at')],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'unique:products,slug'],
             'description' => ['nullable', 'string'],
@@ -111,6 +113,7 @@ class ProductController extends Controller
         ]);
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
+        $this->ensureUniqueSlug(Product::class, $validated['slug']);
         $validated['is_featured'] = $validated['is_featured'] ?? false;
         $validated['is_active'] = $validated['is_active'] ?? true;
 
@@ -132,8 +135,8 @@ class ProductController extends Controller
         }
 
         $validated = $request->validate([
-            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
-            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'category_id' => ['sometimes', 'required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
+            'brand_id' => ['nullable', 'integer', Rule::exists('brands', 'id')->whereNull('deleted_at')],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($id)],
             'description' => ['nullable', 'string'],
@@ -147,6 +150,7 @@ class ProductController extends Controller
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
+            $this->ensureUniqueSlug(Product::class, $validated['slug'], $id);
         }
 
         $product->update($validated);
@@ -157,17 +161,21 @@ class ProductController extends Controller
         );
     }
 
+    /** GET /api/products/trash */
+    public function trash(Request $request): JsonResponse
+    {
+        $query = Product::onlyTrashed()->with([
+            'category' => fn ($q) => $q->withTrashed()->select('id', 'name', 'slug'),
+            'brand' => fn ($q) => $q->withTrashed()->select('id', 'name', 'slug'),
+        ]);
+
+        return $this->performTrashIndex($request, $query, 'sản phẩm');
+    }
+
     /** DELETE /api/products/{id} */
     public function destroy(int $id): JsonResponse
     {
-        $product = Product::find($id);
-        if (!$product) {
-            return $this->notFound('Không tìm thấy sản phẩm có id = ' . $id);
-        }
-
-        $product->delete();
-
-        return $this->success(null, 'Xóa sản phẩm thành công');
+        return $this->performSoftDelete(Product::class, $id, 'sản phẩm');
     }
 
     private function detailQuery()

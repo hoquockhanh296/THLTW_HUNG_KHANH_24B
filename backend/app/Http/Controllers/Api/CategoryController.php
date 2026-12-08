@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
+use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Illuminate\Validation\Rule;
 class CategoryController extends Controller
 {
     use ApiResponse;
+    use HandlesSoftDeletes;
 
     /**
      * GET /api/categories
@@ -63,13 +65,14 @@ class CategoryController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'parent_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'unique:categories,slug'],
             'description' => ['nullable', 'string'],
         ]);
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
+        $this->ensureUniqueSlug(Category::class, $validated['slug']);
 
         $category = Category::create($validated);
 
@@ -85,7 +88,7 @@ class CategoryController extends Controller
         }
 
         $validated = $request->validate([
-            'parent_id' => ['nullable', 'integer', 'exists:categories,id', Rule::notIn([$id])],
+            'parent_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at'), Rule::notIn([$id])],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('categories', 'slug')->ignore($id)],
             'description' => ['nullable', 'string'],
@@ -93,6 +96,7 @@ class CategoryController extends Controller
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
+            $this->ensureUniqueSlug(Category::class, $validated['slug'], $id);
         }
 
         $category->update($validated);
@@ -100,17 +104,20 @@ class CategoryController extends Controller
         return $this->success($category->fresh(), 'Cập nhật danh mục thành công');
     }
 
+    /** GET /api/categories/trash */
+    public function trash(Request $request): JsonResponse
+    {
+        $query = Category::onlyTrashed()
+            ->with(['parent' => fn ($q) => $q->withTrashed()->select('id', 'name', 'slug')])
+            ->withCount('products');
+
+        return $this->performTrashIndex($request, $query, 'danh mục');
+    }
+
     /** DELETE /api/categories/{id} */
     public function destroy(int $id): JsonResponse
     {
-        $category = Category::find($id);
-        if (!$category) {
-            return $this->notFound('Không tìm thấy danh mục có id = ' . $id);
-        }
-
-        $category->delete();
-
-        return $this->success(null, 'Xóa danh mục thành công');
+        return $this->performSoftDelete(Category::class, $id, 'danh mục');
     }
 
     private function detailQuery()

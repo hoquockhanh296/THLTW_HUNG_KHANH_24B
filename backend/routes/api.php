@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\BrandController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ProductController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -7,36 +10,37 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-use App\Http\Controllers\Api\BrandController;
-use App\Http\Controllers\Api\CategoryController;
-use App\Http\Controllers\Api\ProductController;
 /*
 |--------------------------------------------------------------------------
 | API Routes (tự động có tiền tố /api)
 |--------------------------------------------------------------------------
-| Mỗi nhóm có 3 route:
-|   GET /{tên}              danh sách có phân trang (page, per_page, ...)
-|   GET /{tên}/slug/{slug}  lấy 1 bản ghi theo slug
-|   GET /{tên}/{id}         lấy 1 bản ghi theo id
+| Mỗi nhóm tài nguyên hỗ trợ:
+|   GET    /{tên}             danh sách đang hoạt động (có phân trang)
+|   GET    /{tên}/trash       danh sách trong thùng rác (đã xóa mềm)
+|   GET    /{tên}/slug/{slug} lấy 1 bản ghi theo slug
+|   GET    /{tên}/{id}        lấy 1 bản ghi theo id
+|   POST   /{tên}             thêm mới
+|   PUT    /{tên}/{id}        cập nhật (PUT / PATCH)
+|   DELETE /{tên}/{id}        xóa mềm (chuyển vào thùng rác)
 */
 
+$registerResourceRoutes = function (string $prefix, string $controller): void {
+    Route::prefix($prefix)->controller($controller)->group(function () {
+        Route::get('/', 'index');
+        Route::get('/trash', 'trash');
+        Route::get('/slug/{slug}', 'showBySlug');
+        Route::get('/{id}', 'showById')->whereNumber('id');
+        Route::post('/', 'store');
+        Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id');
+        Route::delete('/{id}', 'destroy')->whereNumber('id');
+    });
+};
+
 // ===== Danh mục =====
-Route::prefix('categories')->controller(CategoryController::class)->group(function () {
-    Route::get('/', 'index');
-    Route::get('/slug/{slug}', 'showBySlug');
-    Route::get('/{id}', 'showById')->whereNumber('id');
-});
+$registerResourceRoutes('categories', CategoryController::class);
 
 // ===== Thương hiệu =====
-Route::prefix('brands')->controller(BrandController::class)->group(function () {
-    Route::get('/', 'index');
-    Route::get('/slug/{slug}', 'showBySlug');
-    Route::get('/{id}', 'showById')->whereNumber('id');
-});
+$registerResourceRoutes('brands', BrandController::class);
 
 // ===== Sản phẩm =====
-Route::prefix('products')->controller(ProductController::class)->group(function () {
-    Route::get('/', 'index');
-    Route::get('/slug/{slug}', 'showBySlug');
-    Route::get('/{id}', 'showById')->whereNumber('id');
-});
+$registerResourceRoutes('products', ProductController::class);

@@ -52,6 +52,7 @@ CREATE TABLE `categories` (
   `slug` VARCHAR(120) NOT NULL,
   `description` TEXT,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `deleted_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_categories_slug` (`slug`),
   CONSTRAINT `fk_categories_parent` FOREIGN KEY (`parent_id`)
@@ -75,6 +76,7 @@ CREATE TABLE `products` (
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_products_slug` (`slug`),
   KEY `idx_products_category` (`category_id`),
@@ -290,7 +292,7 @@ SELECT
 FROM products p
 JOIN categories c ON c.id = p.category_id
 LEFT JOIN product_variants v ON v.product_id = p.id
-WHERE p.is_active = 1
+WHERE p.is_active = 1 AND p.deleted_at IS NULL AND c.deleted_at IS NULL
 GROUP BY p.id;
 
 
@@ -308,6 +310,7 @@ CREATE TABLE IF NOT EXISTS `brands` (
   `description` TEXT,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `deleted_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_brands_slug` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -326,3 +329,11 @@ INSERT IGNORE INTO `brands` (`id`,`name`,`slug`,`logo`,`description`) VALUES
 
 -- Gán thương hiệu mẫu cho các sản phẩm chưa có thương hiệu
 UPDATE `products` SET `brand_id` = ((`id` - 1) % 5) + 1 WHERE `brand_id` IS NULL;
+
+-- =====================================================
+-- BỔ SUNG SOFT DELETE (deleted_at) CHO categories, brands, products
+-- Chạy đoạn này nếu database shop_quanao đã có sẵn
+-- =====================================================
+ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `deleted_at` TIMESTAMP NULL DEFAULT NULL;
+ALTER TABLE `brands` ADD COLUMN IF NOT EXISTS `deleted_at` TIMESTAMP NULL DEFAULT NULL;
+ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `deleted_at` TIMESTAMP NULL DEFAULT NULL;
