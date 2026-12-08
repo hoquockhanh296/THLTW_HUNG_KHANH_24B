@@ -147,6 +147,33 @@ class ProductController extends Controller
         return $this->success(null, 'Xóa sản phẩm thành công');
     }
 
+    /** GET /api/products/trash */
+    public function trash(): JsonResponse
+    {
+        $products = Product::onlyTrashed()
+            ->with(['category:id,name,slug', 'brand:id,name,slug'])
+            ->latest('deleted_at')
+            ->get();
+
+        return $this->success($products, 'Lấy danh sách sản phẩm đã xóa thành công');
+    }
+
+    /** POST /api/products/{id}/restore */
+    public function restore(int $id): JsonResponse
+    {
+        $product = Product::onlyTrashed()->find($id);
+        if (!$product) {
+            return $this->notFound('Không tìm thấy sản phẩm trong thùng rác với id = ' . $id);
+        }
+
+        $product->restore();
+
+        return $this->success(
+            $product->fresh(['category:id,name,slug', 'brand:id,name,slug']),
+            'Khôi phục sản phẩm thành công'
+        );
+    }
+
     private function detailQuery()
     {
         return Product::with(['category:id,name,slug', 'brand:id,name,slug,logo'])

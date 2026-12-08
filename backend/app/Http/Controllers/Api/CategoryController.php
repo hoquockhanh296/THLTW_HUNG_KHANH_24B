@@ -104,6 +104,29 @@ class CategoryController extends Controller
         return $this->success(null, 'Xóa danh mục thành công');
     }
 
+    /** GET /api/categories/trash */
+    public function trash(): JsonResponse
+    {
+        $categories = Category::onlyTrashed()
+            ->latest('deleted_at')
+            ->get();
+
+        return $this->success(CategoryResource::collection($categories), 'Lấy danh sách danh mục đã xóa thành công');
+    }
+
+    /** POST /api/categories/{id}/restore */
+    public function restore(int $id): JsonResponse
+    {
+        $category = Category::onlyTrashed()->find($id);
+        if (!$category) {
+            return $this->notFound('Không tìm thấy danh mục trong thùng rác với id = ' . $id);
+        }
+
+        $category->restore();
+
+        return $this->success(new CategoryResource($category->fresh()), 'Khôi phục danh mục thành công');
+    }
+
     private function detailQuery()
     {
         return Category::with([
