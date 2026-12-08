@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ProductRequest;
+use App\Http\Resources\ProductResource;
 use App\Http\Traits\ApiResponse;
 use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -96,11 +97,11 @@ class ProductController extends Controller
     }
 
     /** POST /api/products */
-    public function store(Request $request): JsonResponse
+    public function store(ProductRequest $request): JsonResponse
     {
         $validated = $request->validate([
-            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
-            'brand_id' => ['nullable', 'integer', Rule::exists('brands', 'id')->whereNull('deleted_at')],
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'unique:products,slug'],
             'description' => ['nullable', 'string'],
@@ -120,14 +121,14 @@ class ProductController extends Controller
         $product = Product::create($validated);
 
         return $this->success(
-            $product->load(['category:id,name,slug', 'brand:id,name,slug']),
+            new ProductResource($product->load(['category:id,name,slug', 'brand:id,name,slug'])),
             'Thêm sản phẩm thành công',
             201
         );
     }
 
     /** PUT|PATCH /api/products/{id} */
-    public function update(Request $request, int $id): JsonResponse
+    public function update(ProductRequest $request, int $id): JsonResponse
     {
         $product = Product::find($id);
         if (!$product) {
@@ -135,8 +136,8 @@ class ProductController extends Controller
         }
 
         $validated = $request->validate([
-            'category_id' => ['sometimes', 'required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
-            'brand_id' => ['nullable', 'integer', Rule::exists('brands', 'id')->whereNull('deleted_at')],
+            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($id)],
             'description' => ['nullable', 'string'],
@@ -182,6 +183,33 @@ class ProductController extends Controller
     public function forceDelete(int $id): JsonResponse
     {
         return $this->performForceDelete(Product::class, $id, 'sản phẩm');
+    }
+
+    /** GET /api/products/trash */
+    public function trash(): JsonResponse
+    {
+        $products = Product::onlyTrashed()
+            ->with(['category:id,name,slug', 'brand:id,name,slug'])
+            ->latest('deleted_at')
+            ->get();
+
+        return $this->success($products, 'Lấy danh sách sản phẩm đã xóa thành công');
+    }
+
+    /** POST /api/products/{id}/restore */
+    public function restore(int $id): JsonResponse
+    {
+        $product = Product::onlyTrashed()->find($id);
+        if (!$product) {
+            return $this->notFound('Không tìm thấy sản phẩm trong thùng rác với id = ' . $id);
+        }
+
+        $product->restore();
+
+        return $this->success(
+            $product->fresh(['category:id,name,slug', 'brand:id,name,slug']),
+            'Khôi phục sản phẩm thành công'
+        );
     }
 
     private function detailQuery()

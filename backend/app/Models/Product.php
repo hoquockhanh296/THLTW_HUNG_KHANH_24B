@@ -8,8 +8,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
-    use SoftDeletes;
-
     protected $fillable = [
         'category_id', 'brand_id', 'name', 'slug', 'description',
         'price', 'sale_price', 'thumbnail', 'gender', 'is_featured', 'is_active',

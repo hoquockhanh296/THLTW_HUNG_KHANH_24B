@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CategoryRequest;
+use App\Http\Resources\CategoryResource;
 use App\Http\Traits\ApiResponse;
 use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
@@ -62,10 +63,10 @@ class CategoryController extends Controller
     }
 
     /** POST /api/categories */
-    public function store(Request $request): JsonResponse
+    public function store(CategoryRequest $request): JsonResponse
     {
         $validated = $request->validate([
-            'parent_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'unique:categories,slug'],
             'description' => ['nullable', 'string'],
@@ -76,11 +77,11 @@ class CategoryController extends Controller
 
         $category = Category::create($validated);
 
-        return $this->success($category, 'Thêm danh mục thành công', 201);
+        return $this->success(new CategoryResource($category), 'Thêm danh mục thành công', 201);
     }
 
     /** PUT|PATCH /api/categories/{id} */
-    public function update(Request $request, int $id): JsonResponse
+    public function update(CategoryRequest $request, int $id): JsonResponse
     {
         $category = Category::find($id);
         if (!$category) {
@@ -88,7 +89,7 @@ class CategoryController extends Controller
         }
 
         $validated = $request->validate([
-            'parent_id' => ['nullable', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at'), Rule::notIn([$id])],
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id', Rule::notIn([$id])],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('categories', 'slug')->ignore($id)],
             'description' => ['nullable', 'string'],
@@ -101,7 +102,7 @@ class CategoryController extends Controller
 
         $category->update($validated);
 
-        return $this->success($category->fresh(), 'Cập nhật danh mục thành công');
+        return $this->success(new CategoryResource($category->fresh()), 'Cập nhật danh mục thành công');
     }
 
     /** GET /api/categories/trash */
@@ -130,6 +131,29 @@ class CategoryController extends Controller
 
             return null;
         });
+    }
+
+    /** GET /api/categories/trash */
+    public function trash(): JsonResponse
+    {
+        $categories = Category::onlyTrashed()
+            ->latest('deleted_at')
+            ->get();
+
+        return $this->success(CategoryResource::collection($categories), 'Lấy danh sách danh mục đã xóa thành công');
+    }
+
+    /** POST /api/categories/{id}/restore */
+    public function restore(int $id): JsonResponse
+    {
+        $category = Category::onlyTrashed()->find($id);
+        if (!$category) {
+            return $this->notFound('Không tìm thấy danh mục trong thùng rác với id = ' . $id);
+        }
+
+        $category->restore();
+
+        return $this->success(new CategoryResource($category->fresh()), 'Khôi phục danh mục thành công');
     }
 
     private function detailQuery()

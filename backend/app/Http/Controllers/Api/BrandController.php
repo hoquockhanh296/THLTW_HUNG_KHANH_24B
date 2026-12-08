@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BrandRequest;
+use App\Http\Resources\BrandResource;
 use App\Http\Traits\ApiResponse;
 use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Brand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 class BrandController extends Controller
 {
@@ -57,15 +58,9 @@ class BrandController extends Controller
     }
 
     /** POST /api/brands */
-    public function store(Request $request): JsonResponse
+    public function store(BrandRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', 'unique:brands,slug'],
-            'logo' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $request->validated();
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
         $this->ensureUniqueSlug(Brand::class, $validated['slug']);
@@ -73,24 +68,18 @@ class BrandController extends Controller
 
         $brand = Brand::create($validated);
 
-        return $this->success($brand, 'Thêm thương hiệu thành công', 201);
+        return $this->success(new BrandResource($brand), 'Thêm thương hiệu thành công', 201);
     }
 
     /** PUT|PATCH /api/brands/{id} */
-    public function update(Request $request, int $id): JsonResponse
+    public function update(BrandRequest $request, int $id): JsonResponse
     {
         $brand = Brand::find($id);
         if (!$brand) {
             return $this->notFound('Không tìm thấy thương hiệu có id = ' . $id);
         }
 
-        $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('brands', 'slug')->ignore($id)],
-            'logo' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
+        $validated = $request->validated();
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
@@ -99,7 +88,7 @@ class BrandController extends Controller
 
         $brand->update($validated);
 
-        return $this->success($brand->fresh(), 'Cập nhật thương hiệu thành công');
+        return $this->success(new BrandResource($brand->fresh()), 'Cập nhật thương hiệu thành công');
     }
 
     /** GET /api/brands/trash */
@@ -120,5 +109,28 @@ class BrandController extends Controller
     public function forceDelete(int $id): JsonResponse
     {
         return $this->performForceDelete(Brand::class, $id, 'thương hiệu');
+    }
+
+    /** GET /api/brands/trash */
+    public function trash(): JsonResponse
+    {
+        $brands = Brand::onlyTrashed()
+            ->latest('deleted_at')
+            ->get();
+
+        return $this->success(BrandResource::collection($brands), 'Lấy danh sách thương hiệu đã xóa thành công');
+    }
+
+    /** POST /api/brands/{id}/restore */
+    public function restore(int $id): JsonResponse
+    {
+        $brand = Brand::onlyTrashed()->find($id);
+        if (!$brand) {
+            return $this->notFound('Không tìm thấy thương hiệu trong thùng rác với id = ' . $id);
+        }
+
+        $brand->restore();
+
+        return $this->success(new BrandResource($brand->fresh()), 'Khôi phục thương hiệu thành công');
     }
 }
