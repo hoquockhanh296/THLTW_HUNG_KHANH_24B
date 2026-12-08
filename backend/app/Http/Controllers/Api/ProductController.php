@@ -185,17 +185,6 @@ class ProductController extends Controller
         return $this->performForceDelete(Product::class, $id, 'sản phẩm');
     }
 
-    /** GET /api/products/trash */
-    public function trash(): JsonResponse
-    {
-        $products = Product::onlyTrashed()
-            ->with(['category:id,name,slug', 'brand:id,name,slug'])
-            ->latest('deleted_at')
-            ->get();
-
-        return $this->success($products, 'Lấy danh sách sản phẩm đã xóa thành công');
-    }
-
     /** POST /api/products/{id}/restore */
     public function restore(int $id): JsonResponse
     {

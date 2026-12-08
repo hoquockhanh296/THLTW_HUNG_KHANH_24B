@@ -133,16 +133,6 @@ class CategoryController extends Controller
         });
     }
 
-    /** GET /api/categories/trash */
-    public function trash(): JsonResponse
-    {
-        $categories = Category::onlyTrashed()
-            ->latest('deleted_at')
-            ->get();
-
-        return $this->success(CategoryResource::collection($categories), 'Lấy danh sách danh mục đã xóa thành công');
-    }
-
     /** POST /api/categories/{id}/restore */
     public function restore(int $id): JsonResponse
     {

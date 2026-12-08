@@ -111,16 +111,6 @@ class BrandController extends Controller
         return $this->performForceDelete(Brand::class, $id, 'thương hiệu');
     }
 
-    /** GET /api/brands/trash */
-    public function trash(): JsonResponse
-    {
-        $brands = Brand::onlyTrashed()
-            ->latest('deleted_at')
-            ->get();
-
-        return $this->success(BrandResource::collection($brands), 'Lấy danh sách thương hiệu đã xóa thành công');
-    }
-
     /** POST /api/brands/{id}/restore */
     public function restore(int $id): JsonResponse
     {
