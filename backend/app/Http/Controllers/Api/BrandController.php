@@ -99,4 +99,27 @@ class BrandController extends Controller
 
         return $this->success(null, 'Xóa thương hiệu thành công');
     }
+
+    /** GET /api/brands/trash */
+    public function trash(): JsonResponse
+    {
+        $brands = Brand::onlyTrashed()
+            ->latest('deleted_at')
+            ->get();
+
+        return $this->success(BrandResource::collection($brands), 'Lấy danh sách thương hiệu đã xóa thành công');
+    }
+
+    /** POST /api/brands/{id}/restore */
+    public function restore(int $id): JsonResponse
+    {
+        $brand = Brand::onlyTrashed()->find($id);
+        if (!$brand) {
+            return $this->notFound('Không tìm thấy thương hiệu trong thùng rác với id = ' . $id);
+        }
+
+        $brand->restore();
+
+        return $this->success(new BrandResource($brand->fresh()), 'Khôi phục thương hiệu thành công');
+    }
 }
