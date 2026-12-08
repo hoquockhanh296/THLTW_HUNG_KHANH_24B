@@ -45,13 +45,18 @@ trait ApiResponse
         ]);
     }
 
-    protected function notFound(string $message = 'Không tìm thấy dữ liệu'): JsonResponse
+    protected function error(string $message, int $status = 400): JsonResponse
     {
         return $this->json([
             'success' => false,
             'message' => $message,
             'data' => null,
-        ], 404);
+        ], $status);
+    }
+
+    protected function notFound(string $message = 'Không tìm thấy dữ liệu'): JsonResponse
+    {
+        return $this->error($message, 404);
     }
 
     /** Số bản ghi mỗi trang: mặc định 10, tối thiểu 1, tối đa 100 */

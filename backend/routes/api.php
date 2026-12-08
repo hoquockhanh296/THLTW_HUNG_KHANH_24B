@@ -22,6 +22,7 @@ Route::get('/user', function (Request $request) {
 |   POST   /{tên}             thêm mới
 |   PUT    /{tên}/{id}        cập nhật (PUT / PATCH)
 |   DELETE /{tên}/{id}        xóa mềm (chuyển vào thùng rác)
+|   DELETE /{tên}/{id}/force  xóa vĩnh viễn khỏi cơ sở dữ liệu
 */
 
 $registerResourceRoutes = function (string $prefix, string $controller): void {
@@ -32,6 +33,7 @@ $registerResourceRoutes = function (string $prefix, string $controller): void {
         Route::get('/{id}', 'showById')->whereNumber('id');
         Route::post('/', 'store');
         Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id');
+        Route::delete('/{id}/force', 'forceDelete')->whereNumber('id');
         Route::delete('/{id}', 'destroy')->whereNumber('id');
     });
 };

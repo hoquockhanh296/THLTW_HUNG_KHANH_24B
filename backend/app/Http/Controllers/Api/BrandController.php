@@ -115,4 +115,10 @@ class BrandController extends Controller
     {
         return $this->performSoftDelete(Brand::class, $id, 'thương hiệu');
     }
+
+    /** DELETE /api/brands/{id}/force */
+    public function forceDelete(int $id): JsonResponse
+    {
+        return $this->performForceDelete(Brand::class, $id, 'thương hiệu');
+    }
 }

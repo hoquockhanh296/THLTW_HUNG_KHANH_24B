@@ -178,6 +178,12 @@ class ProductController extends Controller
         return $this->performSoftDelete(Product::class, $id, 'sản phẩm');
     }
 
+    /** DELETE /api/products/{id}/force */
+    public function forceDelete(int $id): JsonResponse
+    {
+        return $this->performForceDelete(Product::class, $id, 'sản phẩm');
+    }
+
     private function detailQuery()
     {
         return Product::with(['category:id,name,slug', 'brand:id,name,slug,logo'])

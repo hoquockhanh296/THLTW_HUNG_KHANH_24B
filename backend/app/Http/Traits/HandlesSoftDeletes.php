@@ -2,8 +2,10 @@
 
 namespace App\Http\Traits;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -53,5 +55,40 @@ trait HandlesSoftDeletes
         $record->delete();
 
         return $this->success(null, "Đã chuyển {$label} vào thùng rác");
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
+     * @param  Closure(Model): ?JsonResponse|null  $beforeForceDelete
+     */
+    protected function performForceDelete(
+        string $modelClass,
+        int $id,
+        string $label,
+        ?Closure $beforeForceDelete = null
+    ): JsonResponse {
+        $record = $modelClass::withTrashed()->find($id);
+        if (!$record) {
+            return $this->notFound("Không tìm thấy {$label} có id = {$id}");
+        }
+
+        if ($beforeForceDelete !== null) {
+            $earlyResponse = $beforeForceDelete($record);
+            if ($earlyResponse !== null) {
+                return $earlyResponse;
+            }
+        }
+
+        try {
+            $record->forceDelete();
+        } catch (QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '23')) {
+                return $this->error("Không thể xóa vĩnh viễn {$label} vì vẫn còn dữ liệu liên quan.", 409);
+            }
+
+            throw $e;
+        }
+
+        return $this->success(null, "Đã xóa vĩnh viễn {$label}");
     }
 }

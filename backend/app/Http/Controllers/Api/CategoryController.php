@@ -120,6 +120,18 @@ class CategoryController extends Controller
         return $this->performSoftDelete(Category::class, $id, 'danh mục');
     }
 
+    /** DELETE /api/categories/{id}/force */
+    public function forceDelete(int $id): JsonResponse
+    {
+        return $this->performForceDelete(Category::class, $id, 'danh mục', function (Category $category) {
+            if ($category->products()->withTrashed()->exists()) {
+                return $this->error('Không thể xóa vĩnh viễn danh mục đang có sản phẩm.', 409);
+            }
+
+            return null;
+        });
+    }
+
     private function detailQuery()
     {
         return Category::with([

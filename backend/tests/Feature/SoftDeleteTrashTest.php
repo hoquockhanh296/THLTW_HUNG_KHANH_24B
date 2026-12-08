@@ -114,6 +114,54 @@ class SoftDeleteTrashTest extends TestCase
         $this->postJson('/api/categories', [
             'name' => 'Áo Khoác',
         ])->assertStatus(422);
+
+        // Force delete removes permanently and frees slug
+        $this->deleteJson("/api/categories/{$catId}/force")
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseMissing('categories', ['id' => $catId]);
+        $this->getJson('/api/categories/trash')->assertStatus(200)->assertJsonCount(0, 'data');
+        $this->deleteJson("/api/categories/{$catId}/force")->assertStatus(404);
+
+        // Slug can be reused after force delete
+        $recreatedId = $this->postJson('/api/categories', [
+            'name' => 'Áo Khoác',
+        ])->assertStatus(201)->json('data.id');
+
+        // Force delete active record directly
+        $this->deleteJson("/api/categories/{$recreatedId}/force")->assertStatus(200);
+        $this->assertDatabaseMissing('categories', ['id' => $recreatedId]);
+    }
+
+    public function test_category_force_delete_blocked_when_products_exist_and_nulls_children(): void
+    {
+        $parentId = $this->postJson('/api/categories', ['name' => 'Áo'])->assertStatus(201)->json('data.id');
+        $childId = $this->postJson('/api/categories', ['name' => 'Áo Len', 'parent_id' => $parentId])
+            ->assertStatus(201)
+            ->json('data.id');
+
+        $productId = $this->postJson('/api/products', [
+            'category_id' => $parentId,
+            'name' => 'Áo Cơ Bản',
+            'price' => 150000,
+        ])->assertStatus(201)->json('data.id');
+
+        // Soft-delete both category and product; category still cannot be force-deleted while product exists
+        $this->deleteJson("/api/products/{$productId}")->assertStatus(200);
+        $this->deleteJson("/api/categories/{$parentId}")->assertStatus(200);
+
+        $this->deleteJson("/api/categories/{$parentId}/force")
+            ->assertStatus(409)
+            ->assertJsonPath('success', false);
+        $this->assertSoftDeleted('categories', ['id' => $parentId]);
+
+        // Once product is force-deleted, parent category can be force-deleted and child parent_id becomes null
+        $this->deleteJson("/api/products/{$productId}/force")->assertStatus(200);
+        $this->deleteJson("/api/categories/{$parentId}/force")->assertStatus(200);
+
+        $this->assertDatabaseMissing('categories', ['id' => $parentId]);
+        $this->assertDatabaseHas('categories', ['id' => $childId, 'parent_id' => null]);
     }
 
     public function test_brand_soft_delete_and_trash(): void
@@ -124,6 +172,13 @@ class SoftDeleteTrashTest extends TestCase
         ])->assertStatus(201)->json('data.id');
 
         $catId = $this->postJson('/api/categories', ['name' => 'Áo Thun'])->json('data.id');
+
+        $linkedProductId = $this->postJson('/api/products', [
+            'category_id' => $catId,
+            'brand_id' => $brandId,
+            'name' => 'Áo Thun Urban',
+            'price' => 199000,
+        ])->assertStatus(201)->json('data.id');
 
         // Soft delete inactive brand -> hidden from active, visible in trash
         $this->deleteJson("/api/brands/{$brandId}")->assertStatus(200);
@@ -142,6 +197,17 @@ class SoftDeleteTrashTest extends TestCase
             'name' => 'Áo Thun Mới',
             'price' => 220000,
         ])->assertStatus(422);
+
+        // Force delete removes brand permanently, nulls product.brand_id, and frees slug
+        $this->deleteJson("/api/brands/{$brandId}/force")
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseMissing('brands', ['id' => $brandId]);
+        $this->assertDatabaseHas('products', ['id' => $linkedProductId, 'brand_id' => null]);
+        $this->deleteJson("/api/brands/{$brandId}/force")->assertStatus(404);
+
+        $this->postJson('/api/brands', ['name' => 'Urban Basic'])->assertStatus(201);
     }
 
     public function test_product_soft_delete_and_trash(): void
@@ -169,5 +235,21 @@ class SoftDeleteTrashTest extends TestCase
             ->assertJsonPath('data.0.id', $prodId);
 
         $this->assertSoftDeleted('products', ['id' => $prodId]);
+
+        // Force delete removes product permanently and frees slug
+        $this->deleteJson("/api/products/{$prodId}/force")
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseMissing('products', ['id' => $prodId]);
+        $this->getJson('/api/products/trash')->assertStatus(200)->assertJsonCount(0, 'data');
+        $this->deleteJson("/api/products/{$prodId}/force")->assertStatus(404);
+
+        $this->postJson('/api/products', [
+            'category_id' => $catId,
+            'brand_id' => $brandId,
+            'name' => 'Sơ Mi Trắng',
+            'price' => 350000,
+        ])->assertStatus(201);
     }
 }
