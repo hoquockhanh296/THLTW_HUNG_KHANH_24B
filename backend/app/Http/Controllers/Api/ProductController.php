@@ -100,6 +100,14 @@ class ProductController extends Controller
         $validated = $request->validated();
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
+
+        if (Product::withTrashed()->where('slug', $validated['slug'])->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sản phẩm đã có',
+            ], 409);
+        }
+
         $validated['is_featured'] = $validated['is_featured'] ?? false;
         $validated['is_active'] = $validated['is_active'] ?? true;
 
@@ -124,6 +132,13 @@ class ProductController extends Controller
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
+        }
+
+        if (isset($validated['slug']) && Product::withTrashed()->where('slug', $validated['slug'])->where('id', '!=', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sản phẩm đã có',
+            ], 409);
         }
 
         $product->update($validated);
