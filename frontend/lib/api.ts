@@ -104,3 +104,38 @@ export async function registerUser(
 export async function getProfile(): Promise<ApiResponse<UserProfile>> {
   return request("/profile", { method: "GET" }, true);
 }
+
+export async function sendPasswordResetOtp(
+  email: string
+): Promise<ApiResponse<{ email: string; expires_in_minutes: number }>> {
+  return request("/auth/forgot-password/send-otp", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function verifyPasswordResetOtp(
+  email: string,
+  otp: string
+): Promise<ApiResponse<{ email: string; verified: boolean }>> {
+  return request("/auth/forgot-password/verify-otp", {
+    method: "POST",
+    body: JSON.stringify({ email, otp }),
+  });
+}
+
+export interface ResetPasswordWithOtpPayload {
+  email: string;
+  otp: string;
+  password: string;
+  password_confirmation: string;
+}
+
+export async function resetPasswordWithOtp(
+  data: ResetPasswordWithOtpPayload
+): Promise<ApiResponse<null>> {
+  return request("/auth/forgot-password/reset-password", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
