@@ -7,8 +7,23 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-// Tự nạp tất cả file route con trong thư mục routes/api/
-// (categories.php, brands.php, products.php, ...)
-foreach (glob(__DIR__ . '/api/*.php') as $file) {
-    require $file;
-}
+/*
+|--------------------------------------------------------------------------
+| API Routes (tự động có tiền tố /api)
+|--------------------------------------------------------------------------
+| Mỗi tài nguyên (categories, brands, products) có các route:
+|   GET    /{tên}                danh sách có phân trang
+|   GET    /{tên}/trash          thùng rác (đã xóa mềm)
+|   GET    /{tên}/slug/{slug}    lấy 1 bản ghi theo slug
+|   GET    /{tên}/{id}           lấy 1 bản ghi theo id
+|   POST   /{tên}                thêm mới
+|   PUT    /{tên}/{id}           cập nhật
+|   DELETE /{tên}/{id}           xóa mềm
+|   POST   /{tên}/{id}/restore   khôi phục
+|   DELETE /{tên}/{id}/force     xóa vĩnh viễn
+*/
+
+require __DIR__ . '/api/auth.php';
+require __DIR__ . '/api/categories.php';
+require __DIR__ . '/api/brands.php';
+require __DIR__ . '/api/products.php';

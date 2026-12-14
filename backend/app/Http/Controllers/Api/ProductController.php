@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Http\Traits\ApiResponse;
+use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 class ProductController extends Controller
 {
     use ApiResponse;
+    use HandlesSoftDeletes;
 
     /**
      * GET /api/products
@@ -97,17 +99,27 @@ class ProductController extends Controller
     /** POST /api/products */
     public function store(ProductRequest $request): JsonResponse
     {
-        $validated = $request->validated();
+        $validated = $request->validate([
+            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'unique:products,slug'],
+            'description' => ['nullable', 'string'],
+            'price' => ['required', 'integer', 'min:0'],
+            'sale_price' => ['nullable', 'integer', 'min:0', 'lte:price'],
+            'thumbnail' => ['nullable', 'string', 'max:255'],
+            'gender' => ['nullable', Rule::in(['nam', 'nu', 'unisex'])],
+            'is_featured' => ['nullable', 'boolean'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
-
         if (Product::withTrashed()->where('slug', $validated['slug'])->exists()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Sản phẩm đã có',
             ], 409);
         }
-
         $validated['is_featured'] = $validated['is_featured'] ?? false;
         $validated['is_active'] = $validated['is_active'] ?? true;
 
@@ -128,10 +140,23 @@ class ProductController extends Controller
             return $this->notFound('Không tìm thấy sản phẩm có id = ' . $id);
         }
 
-        $validated = $request->validated();
+        $validated = $request->validate([
+            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($id)],
+            'description' => ['nullable', 'string'],
+            'price' => ['sometimes', 'required', 'integer', 'min:0'],
+            'sale_price' => ['nullable', 'integer', 'min:0'],
+            'thumbnail' => ['nullable', 'string', 'max:255'],
+            'gender' => ['nullable', Rule::in(['nam', 'nu', 'unisex'])],
+            'is_featured' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
+            $this->ensureUniqueSlug(Product::class, $validated['slug'], $id);
         }
 
         if (isset($validated['slug']) && Product::withTrashed()->where('slug', $validated['slug'])->where('id', '!=', $id)->exists()) {
@@ -149,28 +174,27 @@ class ProductController extends Controller
         );
     }
 
+    /** GET /api/products/trash */
+    public function trash(Request $request): JsonResponse
+    {
+        $query = Product::onlyTrashed()->with([
+            'category' => fn ($q) => $q->withTrashed()->select('id', 'name', 'slug'),
+            'brand' => fn ($q) => $q->withTrashed()->select('id', 'name', 'slug'),
+        ]);
+
+        return $this->performTrashIndex($request, $query, 'sản phẩm');
+    }
+
     /** DELETE /api/products/{id} */
     public function destroy(int $id): JsonResponse
     {
-        $product = Product::find($id);
-        if (!$product) {
-            return $this->notFound('Không tìm thấy sản phẩm có id = ' . $id);
-        }
-
-        $product->delete();
-
-        return $this->success(null, 'Xóa sản phẩm thành công');
+        return $this->performSoftDelete(Product::class, $id, 'sản phẩm');
     }
 
-    /** GET /api/products/trash */
-    public function trash(): JsonResponse
+    /** DELETE /api/products/{id}/force */
+    public function forceDelete(int $id): JsonResponse
     {
-        $products = Product::onlyTrashed()
-            ->with(['category:id,name,slug', 'brand:id,name,slug'])
-            ->latest('deleted_at')
-            ->get();
-
-        return $this->success($products, 'Lấy danh sách sản phẩm đã xóa thành công');
+        return $this->performForceDelete(Product::class, $id, 'sản phẩm');
     }
 
     /** POST /api/products/{id}/restore */

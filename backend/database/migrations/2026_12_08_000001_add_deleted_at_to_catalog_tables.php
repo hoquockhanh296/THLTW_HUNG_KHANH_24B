@@ -6,10 +6,13 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** @var list<string> */
+    private array $tables = ['categories', 'brands', 'products'];
+
     public function up(): void
     {
-        foreach (['products', 'brands', 'categories'] as $tableName) {
-            if (Schema::hasTable($tableName) && !Schema::hasColumn($tableName, 'deleted_at')) {
+        foreach ($this->tables as $tableName) {
+            if (Schema::hasTable($tableName) && ! Schema::hasColumn($tableName, 'deleted_at')) {
                 Schema::table($tableName, function (Blueprint $table) {
                     $table->softDeletes();
                 });
@@ -19,7 +22,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['products', 'brands', 'categories'] as $tableName) {
+        foreach ($this->tables as $tableName) {
             if (Schema::hasTable($tableName) && Schema::hasColumn($tableName, 'deleted_at')) {
                 Schema::table($tableName, function (Blueprint $table) {
                     $table->dropSoftDeletes();

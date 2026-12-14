@@ -11,5 +11,6 @@ Route::prefix('categories')->controller(CategoryController::class)->group(functi
     Route::post('/', 'store');                       // thêm mới
     Route::post('/{id}/restore', 'restore')->whereNumber('id'); // khôi phục
     Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id'); // cập nhật
-    Route::delete('/{id}', 'destroy')->whereNumber('id'); // xóa
+    Route::delete('/{id}', 'destroy')->whereNumber('id'); // xóa mềm
+    Route::delete('/{id}/force', 'forceDelete')->whereNumber('id'); // xóa vĩnh viễn
 });

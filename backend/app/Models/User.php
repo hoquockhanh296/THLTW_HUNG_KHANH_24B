@@ -14,7 +14,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    // Bảng users chỉ có created_at, không có updated_at
+    // Bảng users trong shop_quanao chỉ có created_at, không có updated_at
     public const UPDATED_AT = null;
 
     protected $fillable = [

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CategoryRequest;
 use App\Http\Resources\CategoryResource;
 use App\Http\Traits\ApiResponse;
+use App\Http\Traits\HandlesSoftDeletes;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 class CategoryController extends Controller
 {
     use ApiResponse;
+    use HandlesSoftDeletes;
 
     /**
      * GET /api/categories
@@ -63,9 +65,15 @@ class CategoryController extends Controller
     /** POST /api/categories */
     public function store(CategoryRequest $request): JsonResponse
     {
-        $validated = $request->validated();
+        $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'unique:categories,slug'],
+            'description' => ['nullable', 'string'],
+        ]);
 
         $validated['slug'] = $validated['slug'] ?? Str::slug($validated['name']);
+        $this->ensureUniqueSlug(Category::class, $validated['slug']);
 
         $category = Category::create($validated);
 
@@ -80,10 +88,16 @@ class CategoryController extends Controller
             return $this->notFound('Không tìm thấy danh mục có id = ' . $id);
         }
 
-        $validated = $request->validated();
+        $validated = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:categories,id', Rule::notIn([$id])],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'slug' => ['sometimes', 'nullable', 'string', 'max:255', Rule::unique('categories', 'slug')->ignore($id)],
+            'description' => ['nullable', 'string'],
+        ]);
 
         if (isset($validated['name']) && !array_key_exists('slug', $validated)) {
             $validated['slug'] = Str::slug($validated['name']);
+            $this->ensureUniqueSlug(Category::class, $validated['slug'], $id);
         }
 
         $category->update($validated);
@@ -91,27 +105,32 @@ class CategoryController extends Controller
         return $this->success(new CategoryResource($category->fresh()), 'Cập nhật danh mục thành công');
     }
 
+    /** GET /api/categories/trash */
+    public function trash(Request $request): JsonResponse
+    {
+        $query = Category::onlyTrashed()
+            ->with(['parent' => fn ($q) => $q->withTrashed()->select('id', 'name', 'slug')])
+            ->withCount('products');
+
+        return $this->performTrashIndex($request, $query, 'danh mục');
+    }
+
     /** DELETE /api/categories/{id} */
     public function destroy(int $id): JsonResponse
     {
-        $category = Category::find($id);
-        if (!$category) {
-            return $this->notFound('Không tìm thấy danh mục có id = ' . $id);
-        }
-
-        $category->delete();
-
-        return $this->success(null, 'Xóa danh mục thành công');
+        return $this->performSoftDelete(Category::class, $id, 'danh mục');
     }
 
-    /** GET /api/categories/trash */
-    public function trash(): JsonResponse
+    /** DELETE /api/categories/{id}/force */
+    public function forceDelete(int $id): JsonResponse
     {
-        $categories = Category::onlyTrashed()
-            ->latest('deleted_at')
-            ->get();
+        return $this->performForceDelete(Category::class, $id, 'danh mục', function (Category $category) {
+            if ($category->products()->withTrashed()->exists()) {
+                return $this->error('Không thể xóa vĩnh viễn danh mục đang có sản phẩm.', 409);
+            }
 
-        return $this->success(CategoryResource::collection($categories), 'Lấy danh sách danh mục đã xóa thành công');
+            return null;
+        });
     }
 
     /** POST /api/categories/{id}/restore */

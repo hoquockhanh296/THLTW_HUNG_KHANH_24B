@@ -12,4 +12,5 @@ Route::prefix('brands')->controller(BrandController::class)->group(function () {
     Route::post('/{id}/restore', 'restore')->whereNumber('id');
     Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id');
     Route::delete('/{id}', 'destroy')->whereNumber('id');
+    Route::delete('/{id}/force', 'forceDelete')->whereNumber('id');
 });
