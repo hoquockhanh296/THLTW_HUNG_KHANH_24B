@@ -23,6 +23,7 @@ Route::get('/user', function (Request $request) {
 |   DELETE /{tên}/{id}/force     xóa vĩnh viễn
 */
 
+require __DIR__ . '/api/auth.php';
 require __DIR__ . '/api/categories.php';
 require __DIR__ . '/api/brands.php';
 require __DIR__ . '/api/products.php';

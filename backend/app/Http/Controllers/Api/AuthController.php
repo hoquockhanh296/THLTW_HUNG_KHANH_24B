@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\RegisterRequest;
+use App\Http\Resources\UserResource;
+use App\Http\Traits\ApiResponse;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+
+class AuthController extends Controller
+{
+    use ApiResponse;
+
+    /** POST /api/auth/register */
+    public function register(RegisterRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+
+        if (User::where('email', $validated['email'])->exists()) {
+            return $this->json([
+                'success' => false,
+                'already_exists' => true,
+                'message' => 'Email này đã có rồi.',
+                'data' => null,
+            ], 200);
+        }
+
+        $user = User::create([
+            'full_name' => $validated['full_name'],
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+            'phone' => $validated['phone'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'role' => 'customer',
+            'is_active' => true,
+        ]);
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return $this->success([
+            'user' => new UserResource($user),
+            'token' => $token,
+            'token_type' => 'Bearer',
+        ], 'Đăng ký tài khoản thành công', 201);
+    }
+}
