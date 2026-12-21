@@ -337,3 +337,39 @@ UPDATE `products` SET `brand_id` = ((`id` - 1) % 5) + 1 WHERE `brand_id` IS NULL
 ALTER TABLE `categories` ADD COLUMN IF NOT EXISTS `deleted_at` TIMESTAMP NULL DEFAULT NULL;
 ALTER TABLE `brands` ADD COLUMN IF NOT EXISTS `deleted_at` TIMESTAMP NULL DEFAULT NULL;
 ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `deleted_at` TIMESTAMP NULL DEFAULT NULL;
+
+
+-- =====================================================
+-- BỔ SUNG THANH TOÁN ONLINE (MoMo, OCB, PayPal) + BẢNG payment_transactions
+-- Chạy đoạn này nếu database shop_quanao đã có sẵn
+-- =====================================================
+ALTER TABLE `orders`
+  MODIFY COLUMN `payment_method` ENUM('cod','bank','momo','vnpay','ocb','paypal') NOT NULL DEFAULT 'cod',
+  MODIFY COLUMN `payment_status` ENUM('unpaid','pending','paid','failed','refunded') NOT NULL DEFAULT 'unpaid';
+
+ALTER TABLE `orders`
+  ADD COLUMN IF NOT EXISTS `paid_at` TIMESTAMP NULL DEFAULT NULL AFTER `payment_status`;
+
+CREATE TABLE IF NOT EXISTS `payment_transactions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id` INT UNSIGNED NOT NULL,
+  `gateway` VARCHAR(30) NOT NULL,
+  `transaction_code` VARCHAR(100) NOT NULL,
+  `gateway_transaction_id` VARCHAR(120) DEFAULT NULL,
+  `amount` DECIMAL(12,0) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'VND',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
+  `payment_url` TEXT DEFAULT NULL,
+  `qr_url` TEXT DEFAULT NULL,
+  `raw_request` JSON DEFAULT NULL,
+  `raw_response` JSON DEFAULT NULL,
+  `paid_at` TIMESTAMP NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_payment_transaction_code` (`transaction_code`),
+  KEY `idx_payment_order_id` (`order_id`),
+  KEY `idx_payment_gateway_tx` (`gateway_transaction_id`),
+  CONSTRAINT `fk_payment_transactions_order` FOREIGN KEY (`order_id`)
+    REFERENCES `orders` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
