@@ -35,4 +35,36 @@ return [
         ],
     ],
 
+    'momo' => [
+        'endpoint' => env('MOMO_ENDPOINT', 'https://test-payment.momo.vn/v2/gateway/api/create'),
+        'partner_code' => env('MOMO_PARTNER_CODE', ''),
+        'access_key' => env('MOMO_ACCESS_KEY', ''),
+        'secret_key' => env('MOMO_SECRET_KEY', ''),
+        'redirect_url' => env('MOMO_REDIRECT_URL', env('APP_URL') . '/api/payments/momo/return'),
+        'ipn_url' => env('MOMO_IPN_URL', env('APP_URL') . '/api/payments/momo/ipn'),
+        'sandbox_mock' => env('MOMO_SANDBOX_MOCK', true),
+    ],
+
+    'ocb' => [
+        'endpoint' => env('OCB_ENDPOINT', ''),
+        'merchant_id' => env('OCB_MERCHANT_ID', ''),
+        'secret_key' => env('OCB_SECRET_KEY', 'ocb-sandbox-secret'),
+        'bank_bin' => env('OCB_BANK_BIN', '970448'),
+        'account_number' => env('OCB_ACCOUNT_NUMBER', '0123456789'),
+        'account_name' => env('OCB_ACCOUNT_NAME', 'SHOP QUAN AO'),
+        'return_url' => env('OCB_RETURN_URL', env('APP_URL') . '/api/payments/ocb/return'),
+        'callback_url' => env('OCB_CALLBACK_URL', env('APP_URL') . '/api/payments/ocb/callback'),
+        'sandbox_mock' => env('OCB_SANDBOX_MOCK', true),
+    ],
+
+    'paypal' => [
+        'mode' => env('PAYPAL_MODE', 'sandbox'),
+        'client_id' => env('PAYPAL_CLIENT_ID', ''),
+        'client_secret' => env('PAYPAL_CLIENT_SECRET', ''),
+        'vnd_rate' => (int) env('PAYPAL_VND_RATE', 25000),
+        'return_url' => env('PAYPAL_RETURN_URL', env('APP_URL') . '/api/payments/paypal/return'),
+        'cancel_url' => env('PAYPAL_CANCEL_URL', env('APP_URL') . '/api/payments/paypal/cancel'),
+        'sandbox_mock' => env('PAYPAL_SANDBOX_MOCK', true),
+    ],
+
 ];
