@@ -11,6 +11,10 @@ Route::prefix('orders')
         Route::post('/checkout', 'checkout');
         Route::get('/{id}', 'show')->whereNumber('id');
         Route::post('/{id}/cancel', 'cancel')->whereNumber('id');
+
+        Route::middleware('admin')->group(function () {
+            Route::match(['put', 'patch'], '/{id}/status', 'updateStatus')->whereNumber('id');
+        });
     });
 
 Route::prefix('admin/orders')
@@ -18,5 +22,5 @@ Route::prefix('admin/orders')
     ->controller(OrderController::class)
     ->group(function () {
         Route::get('/', 'adminIndex');
-        Route::patch('/{id}/status', 'updateStatus')->whereNumber('id');
+        Route::match(['put', 'patch'], '/{id}/status', 'updateStatus')->whereNumber('id');
     });

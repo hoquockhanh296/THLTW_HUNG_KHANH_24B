@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CheckoutRequest;
+use App\Http\Requests\UpdateOrderStatusRequest;
 use App\Http\Resources\OrderResource;
 use App\Http\Traits\ApiResponse;
 use App\Models\CartItem;
@@ -267,41 +268,31 @@ class OrderController extends Controller
         );
     }
 
-    /** PATCH /api/admin/orders/{id}/status — Admin cập nhật trạng thái đơn hàng / thanh toán */
-    public function updateStatus(Request $request, int $id): JsonResponse
+    /** PATCH|PUT /api/admin/orders/{id}/status & /api/orders/{id}/status — Admin cập nhật tình trạng đơn hàng / thanh toán */
+    public function updateStatus(UpdateOrderStatusRequest $request, int $id): JsonResponse
     {
-        $validated = $request->validate([
-            'status' => [
-                'sometimes',
-                'string',
-                Rule::in([
-                    Order::STATUS_PENDING,
-                    Order::STATUS_CONFIRMED,
-                    Order::STATUS_SHIPPING,
-                    Order::STATUS_COMPLETED,
-                    Order::STATUS_CANCELLED,
-                ]),
-            ],
-            'payment_status' => [
-                'sometimes',
-                'string',
-                Rule::in([
-                    Order::PAYMENT_STATUS_UNPAID,
-                    Order::PAYMENT_STATUS_PENDING,
-                    Order::PAYMENT_STATUS_PAID,
-                    Order::PAYMENT_STATUS_FAILED,
-                    Order::PAYMENT_STATUS_REFUNDED,
-                ]),
-            ],
-        ]);
-
         $order = Order::find($id);
         if (! $order) {
             return $this->notFound('Không tìm thấy đơn hàng');
         }
 
-        $updates = $validated;
-        if (($validated['payment_status'] ?? null) === Order::PAYMENT_STATUS_PAID && ! $order->paid_at) {
+        $validated = $request->validated();
+        $updates = [];
+
+        if (isset($validated['status'])) {
+            if ($validated['status'] === Order::PAYMENT_STATUS_PAID) {
+                $updates['status'] = Order::STATUS_COMPLETED;
+                $updates['payment_status'] = Order::PAYMENT_STATUS_PAID;
+            } else {
+                $updates['status'] = $validated['status'];
+            }
+        }
+
+        if (isset($validated['payment_status'])) {
+            $updates['payment_status'] = $validated['payment_status'];
+        }
+
+        if (($updates['payment_status'] ?? null) === Order::PAYMENT_STATUS_PAID && ! $order->paid_at) {
             $updates['paid_at'] = now();
         }
 

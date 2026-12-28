@@ -201,4 +201,59 @@ class OrderTest extends TestCase
             ->getJson("/api/orders/{$this->confirmedOrder->id}")
             ->assertStatus(404);
     }
+
+    public function test_admin_can_update_order_status_including_paid(): void
+    {
+        $adminToken = $this->admin->createToken('admin_token')->plainTextToken;
+        $customerToken = $this->customer->createToken('auth_token')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $customerToken)
+            ->patchJson("/api/orders/{$this->pendingOrder->id}/status", ['status' => 'confirmed'])
+            ->assertStatus(403);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->patchJson("/api/orders/{$this->pendingOrder->id}/status", ['status' => 'pending'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.status_label', 'Chưa xác nhận');
+
+        $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->patchJson("/api/orders/{$this->pendingOrder->id}/status", ['status' => 'confirmed'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonPath('data.status_label', 'Đã xác nhận');
+
+        $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->patchJson("/api/orders/{$this->pendingOrder->id}/status", ['status' => 'shipping'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'shipping')
+            ->assertJsonPath('data.status_label', 'Đang giao');
+
+        $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->patchJson("/api/orders/{$this->pendingOrder->id}/status", ['status' => 'paid'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.payment_status_label', 'Đã thanh toán');
+    }
+
+    public function test_admin_can_update_payment_status_directly_and_filter_paid_orders(): void
+    {
+        $adminToken = $this->admin->createToken('admin_token')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->patchJson("/api/admin/orders/{$this->confirmedOrder->id}/status", ['payment_status' => 'paid'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.payment_status_label', 'Đã thanh toán');
+
+        $this->withHeader('Authorization', 'Bearer ' . $adminToken)
+            ->getJson('/api/admin/orders?status=paid')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_code', 'ORD002');
+    }
 }
