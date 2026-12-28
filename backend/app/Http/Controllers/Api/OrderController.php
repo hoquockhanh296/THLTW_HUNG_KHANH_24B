@@ -50,7 +50,7 @@ class OrderController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        $query = Order::with(['items', 'coupon', 'latestPaymentTransaction']);
+        $query = Order::with(['items', 'coupon', 'latestPaymentTransaction', 'user:id,full_name,email,phone']);
 
         if ($user->role !== 'admin') {
             $query->where('user_id', $user->id);
