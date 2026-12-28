@@ -314,13 +314,26 @@ class OrderController extends Controller
     private function applyOrderFilters($query, Request $request): void
     {
         if ($request->filled('status')) {
-            $query->where('status', $request->query('status'));
+            $status = $request->query('status');
+            if ($status === Order::PAYMENT_STATUS_PAID) {
+                $query->where('payment_status', Order::PAYMENT_STATUS_PAID);
+            } else {
+                $query->where('status', $status);
+            }
         }
         if ($request->filled('payment_method')) {
             $query->where('payment_method', $request->query('payment_method'));
         }
         if ($request->filled('payment_status')) {
             $query->where('payment_status', $request->query('payment_status'));
+        }
+        if ($request->filled('q')) {
+            $keyword = '%' . $request->query('q') . '%';
+            $query->where(function ($subQuery) use ($keyword) {
+                $subQuery->where('order_code', 'like', $keyword)
+                    ->orWhere('receiver_name', 'like', $keyword)
+                    ->orWhere('receiver_phone', 'like', $keyword);
+            });
         }
     }
 

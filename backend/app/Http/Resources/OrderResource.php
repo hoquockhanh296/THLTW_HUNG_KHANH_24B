@@ -30,8 +30,16 @@ class OrderResource extends JsonResource
             'total' => $this->total,
             'payment_method' => $this->payment_method,
             'payment_status' => $this->payment_status,
+            'payment_status_label' => $this->payment_status_label,
             'paid_at' => $this->paid_at,
             'status' => $this->status,
+            'status_label' => $this->status_label,
+            'user' => $this->whenLoaded('user', fn () => [
+                'id' => $this->user->id,
+                'full_name' => $this->user->full_name,
+                'email' => $this->user->email,
+                'phone' => $this->user->phone,
+            ]),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'payment_transaction' => new PaymentTransactionResource(
                 $this->whenLoaded('latestPaymentTransaction')

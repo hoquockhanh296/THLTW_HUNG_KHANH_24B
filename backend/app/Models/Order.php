@@ -28,6 +28,22 @@ class Order extends Model
     public const STATUS_COMPLETED = 'completed';
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const STATUS_LABELS = [
+        self::STATUS_PENDING => 'Chưa xác nhận',
+        self::STATUS_CONFIRMED => 'Đã xác nhận',
+        self::STATUS_SHIPPING => 'Đang giao',
+        self::STATUS_COMPLETED => 'Hoàn thành',
+        self::STATUS_CANCELLED => 'Đã hủy',
+    ];
+
+    public const PAYMENT_STATUS_LABELS = [
+        self::PAYMENT_STATUS_UNPAID => 'Chưa thanh toán',
+        self::PAYMENT_STATUS_PENDING => 'Đang chờ thanh toán',
+        self::PAYMENT_STATUS_PAID => 'Đã thanh toán',
+        self::PAYMENT_STATUS_FAILED => 'Thanh toán thất bại',
+        self::PAYMENT_STATUS_REFUNDED => 'Đã hoàn tiền',
+    ];
+
     protected $fillable = [
         'order_code',
         'user_id',
@@ -54,6 +70,16 @@ class Order extends Model
         'paid_at' => 'datetime',
         'created_at' => 'datetime',
     ];
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? (string) $this->status;
+    }
+
+    public function getPaymentStatusLabelAttribute(): string
+    {
+        return self::PAYMENT_STATUS_LABELS[$this->payment_status] ?? (string) $this->payment_status;
+    }
 
     public function user(): BelongsTo
     {
